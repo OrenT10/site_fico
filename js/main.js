@@ -29,8 +29,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.submenu-toggle').forEach((btn) => {
     btn.addEventListener('click', () => btn.closest('.has-submenu')?.classList.toggle('open'));
   });
-
-/* 3. CARROUSELS (AVIS & ACTUALITÉS) — GLISSEMENT SMOOTH + SWIPE MOBILE FIABLE */
+  
+/* 3. CARROUSELS (AVIS & ACTUALITÉS) — SWIPE NATIF + AUTOPLAY */
   const initCarousel = (id, delay = 4500) => {
     const container = document.getElementById(id);
     if (!container) return;
@@ -49,35 +49,24 @@ document.addEventListener('DOMContentLoaded', () => {
     let timer = null;
     const dots = [];
 
-    const updateHeight = () => {
+    const updateUI = (index) => {
+      current = index;
+      dots.forEach((d, i) => d.classList.toggle('active', i === current));
       track.style.height = `${slides[current].offsetHeight}px`;
     };
 
-    const updatePosition = (animate = true) => {
-      track.style.transition = animate
-        ? 'transform 0.5s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.35s ease'
-        : 'none';
-      track.style.transform = `translateX(-${current * 100}%)`;
-      updateHeight();
-    };
-
-    window.addEventListener('resize', updateHeight);
-
     const goTo = (index) => {
-      current = (index + slides.length) % slides.length;
-      dots.forEach((d, i) => d.classList.toggle('active', i === current));
-      updatePosition(true);
+      const target = (index + slides.length) % slides.length;
+      track.scrollTo({ left: target * track.clientWidth, behavior: 'smooth' });
+      updateUI(target);
     };
 
     const startAutoplay = () => {
-      stopAutoplay();
+      clearInterval(timer);
       timer = setInterval(() => goTo(current + 1), delay);
     };
 
-    const stopAutoplay = () => {
-      if (timer) clearInterval(timer);
-    };
-
+    // Création des dots
     slides.forEach((_, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -91,87 +80,24 @@ document.addEventListener('DOMContentLoaded', () => {
       dots.push(btn);
     });
 
-    // Swipe tactile avec verrouillage de direction (horizontal vs vertical)
-    let isDragging = false;
-    let isHorizontal = null;
-    let startX = 0;
-    let startY = 0;
-    let deltaX = 0;
+    // Synchronise les dots et la hauteur quand on swipe au doigt
+    let scrollTimeout;
+    track.addEventListener('scroll', () => {
+      clearInterval(timer);
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        const index = Math.round(track.scrollLeft / track.clientWidth);
+        if (index >= 0 && index < slides.length) updateUI(index);
+        startAutoplay();
+      }, 100);
+    }, { passive: true });
 
-    const onTouchStart = (e) => {
-      const touch = e.touches[0];
-      isDragging = true;
-      isHorizontal = null;
-      startX = touch.clientX;
-      startY = touch.clientY;
-      deltaX = 0;
-      stopAutoplay();
-    };
+    window.addEventListener('resize', () => updateUI(current));
 
-    const onTouchMove = (e) => {
-      if (!isDragging) return;
-      const touch = e.touches[0];
-      const dx = touch.clientX - startX;
-      const dy = touch.clientY - startY;
-
-      // Détermine l'intention dès les premiers pixels de mouvement
-      if (isHorizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-        isHorizontal = Math.abs(dx) > Math.abs(dy);
-      }
-
-      if (isHorizontal) {
-        e.preventDefault(); // Empêche le navigateur de voler le swipe
-        deltaX = dx;
-        track.style.transition = 'none';
-        const percent = (deltaX / container.offsetWidth) * 100;
-        track.style.transform = `translateX(${-current * 100 + percent}%)`;
-      }
-    };
-
-    const onEnd = () => {
-      if (!isDragging) return;
-      isDragging = false;
-      if (isHorizontal) {
-        const threshold = 40;
-        if (deltaX < -threshold) {
-          goTo(current + 1);
-        } else if (deltaX > threshold) {
-          goTo(current - 1);
-        } else {
-          updatePosition(true);
-        }
-      }
-      isHorizontal = null;
-      startAutoplay();
-    };
-
-    // Mobile (passive: false indispensable sur touchmove pour e.preventDefault)
-    container.addEventListener('touchstart', onTouchStart, { passive: true });
-    container.addEventListener('touchmove', onTouchMove, { passive: false });
-    container.addEventListener('touchend', onEnd);
-    container.addEventListener('touchcancel', onEnd);
-
-    // Desktop (souris)
-    container.addEventListener('mousedown', (e) => {
-      isDragging = true;
-      isHorizontal = true;
-      startX = e.clientX;
-      deltaX = 0;
-      stopAutoplay();
-      track.style.transition = 'none';
-    });
-    window.addEventListener('mousemove', (e) => {
-      if (!isDragging || !isHorizontal) return;
-      deltaX = e.clientX - startX;
-      const percent = (deltaX / container.offsetWidth) * 100;
-      track.style.transform = `translateX(${-current * 100 + percent}%)`;
-    });
-    window.addEventListener('mouseup', onEnd);
-
-    updatePosition(false);
+    updateUI(0);
     startAutoplay();
   };
-  
+
   initCarousel('reviewsCarousel', 5000);
   initCarousel('newsCarousel', 4000);
 

@@ -741,30 +741,32 @@ ul {
   padding-left: 30px;
 }
 
-/* Carrousels */
+/* Carrousels — Swipe natif CSS scroll-snap */
 .carousel {
   position: relative;
   margin-bottom: 30px;
-  overflow: hidden;
-  touch-action: pan-y;
-  cursor: grab;
-  user-select: none;
-}
-
-.carousel:active {
-  cursor: grabbing;
 }
 
 .carousel-track {
   display: flex;
   align-items: flex-start;
-  transition: transform 0.55s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.4s ease;
-  will-change: transform;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  transition: height 0.35s ease;
+}
+
+.carousel-track::-webkit-scrollbar {
+  display: none;
 }
 
 .carousel-slide {
   flex: 0 0 100%;
-  min-width: 100%;
+  width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
   padding-right: 10px;
 }
 
