@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => btn.closest('.has-submenu')?.classList.toggle('open'));
   });
 
- /* 3. CARROUSELS (AVIS & ACTUALITÉS) — GLISSEMENT SMOOTH + SWIPE */
+/* 3. CARROUSELS (AVIS & ACTUALITÉS) — GLISSEMENT SMOOTH + SWIPE MOBILE FIABLE */
   const initCarousel = (id, delay = 4500) => {
     const container = document.getElementById(id);
     if (!container) return;
@@ -39,7 +39,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dotsWrap = container.querySelector('.carousel-dots');
     if (slides.length <= 1 || !dotsWrap) return;
 
-    // Création dynamique de la piste coulissante sans toucher au HTML
     const track = document.createElement('div');
     track.className = 'carousel-track';
     slides.forEach((slide) => track.appendChild(slide));
@@ -56,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const updatePosition = (animate = true) => {
       track.style.transition = animate
-        ? 'transform 0.55s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.4s ease'
+        ? 'transform 0.5s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.35s ease'
         : 'none';
       track.style.transform = `translateX(-${current * 100}%)`;
       updateHeight();
@@ -79,7 +78,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (timer) clearInterval(timer);
     };
 
-    // Création des dots
     slides.forEach((_, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -93,58 +91,87 @@ document.addEventListener('DOMContentLoaded', () => {
       dots.push(btn);
     });
 
-    // Gestion du swipe (tactile + souris)
+    // Swipe tactile avec verrouillage de direction (horizontal vs vertical)
     let isDragging = false;
+    let isHorizontal = null;
     let startX = 0;
+    let startY = 0;
     let deltaX = 0;
 
-    const onStart = (x) => {
+    const onTouchStart = (e) => {
+      const touch = e.touches[0];
       isDragging = true;
-      startX = x;
+      isHorizontal = null;
+      startX = touch.clientX;
+      startY = touch.clientY;
       deltaX = 0;
       stopAutoplay();
-      track.style.transition = 'none';
     };
 
-    const onMove = (x) => {
+    const onTouchMove = (e) => {
       if (!isDragging) return;
-      deltaX = x - startX;
-      const percent = (deltaX / container.offsetWidth) * 100;
-      track.style.transform = `translateX(${-current * 100 + percent}%)`;
+      const touch = e.touches[0];
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+
+      // Détermine l'intention dès les premiers pixels de mouvement
+      if (isHorizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+        isHorizontal = Math.abs(dx) > Math.abs(dy);
+      }
+
+      if (isHorizontal) {
+        e.preventDefault(); // Empêche le navigateur de voler le swipe
+        deltaX = dx;
+        track.style.transition = 'none';
+        const percent = (deltaX / container.offsetWidth) * 100;
+        track.style.transform = `translateX(${-current * 100 + percent}%)`;
+      }
     };
 
     const onEnd = () => {
       if (!isDragging) return;
       isDragging = false;
-      const threshold = 50; // Distance min en px pour changer de slide
-      if (deltaX < -threshold) {
-        goTo(current + 1);
-      } else if (deltaX > threshold) {
-        goTo(current - 1);
-      } else {
-        updatePosition(true);
+      if (isHorizontal) {
+        const threshold = 40;
+        if (deltaX < -threshold) {
+          goTo(current + 1);
+        } else if (deltaX > threshold) {
+          goTo(current - 1);
+        } else {
+          updatePosition(true);
+        }
       }
+      isHorizontal = null;
       startAutoplay();
     };
 
-    // Événements tactiles (mobile)
-    track.addEventListener('touchstart', (e) => onStart(e.touches[0].clientX), { passive: true });
-    track.addEventListener('touchmove', (e) => onMove(e.touches[0].clientX), { passive: true });
-    track.addEventListener('touchend', onEnd);
+    // Mobile (passive: false indispensable sur touchmove pour e.preventDefault)
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onEnd);
+    container.addEventListener('touchcancel', onEnd);
 
-    // Événements souris (desktop)
-    track.addEventListener('mousedown', (e) => onStart(e.clientX));
-    window.addEventListener('mousemove', (e) => onMove(e.clientX));
+    // Desktop (souris)
+    container.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      isHorizontal = true;
+      startX = e.clientX;
+      deltaX = 0;
+      stopAutoplay();
+      track.style.transition = 'none';
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging || !isHorizontal) return;
+      deltaX = e.clientX - startX;
+      const percent = (deltaX / container.offsetWidth) * 100;
+      track.style.transform = `translateX(${-current * 100 + percent}%)`;
+    });
     window.addEventListener('mouseup', onEnd);
-
-    // Pause au survol sur desktop
-    container.addEventListener('mouseenter', stopAutoplay);
-    container.addEventListener('mouseleave', startAutoplay);
 
     updatePosition(false);
     startAutoplay();
   };
-
+  
   initCarousel('reviewsCarousel', 5000);
   initCarousel('newsCarousel', 4000);
 
