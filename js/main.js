@@ -39,10 +39,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const dotsWrap = container.querySelector('.carousel-dots');
     if (slides.length <= 1 || !dotsWrap) return;
 
+   // Création du viewport (hauteur dynamique) + track (swipe horizontal pur)
+    const viewport = document.createElement('div');
+    viewport.className = 'carousel-viewport';
+
     const track = document.createElement('div');
     track.className = 'carousel-track';
     slides.forEach((slide) => track.appendChild(slide));
-    container.insertBefore(track, dotsWrap);
+
+    viewport.appendChild(track);
+    container.insertBefore(viewport, dotsWrap);
 
     dotsWrap.innerHTML = '';
     let current = 0;
@@ -52,9 +58,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const updateUI = (index) => {
       current = index;
       dots.forEach((d, i) => d.classList.toggle('active', i === current));
-      track.style.height = `${slides[current].offsetHeight}px`;
+      viewport.style.height = `${slides[current].offsetHeight}px`;
     };
-
+    
     const goTo = (index) => {
       const target = (index + slides.length) % slides.length;
       track.scrollTo({ left: target * track.clientWidth, behavior: 'smooth' });
