@@ -1,36 +1,170 @@
 document.addEventListener('DOMContentLoaded', () => {
-  /* 1. NAVBAR STICKY & BACK TO TOP */
-  const mainNav = document.getElementById('mainNav');
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!prefersReducedMotion) {
+    document.documentElement.classList.add('js-anim');
+  }
+
+  /* =========================================================================
+     1. BARRE DE PROGRESSION DE LECTURE + NAVBAR STICKY + BACK TO TOP + PARALLAXE
+     ========================================================================= */
+  const progressBar = document.createElement('div');
+  progressBar.className = 'scroll-progress';
+  progressBar.setAttribute('aria-hidden', 'true');
+  document.body.prepend(progressBar);
+
+  const navWrapper = document.getElementById('mainNav');
   const backToTop = document.getElementById('backToTop');
-  const headerHeight = document.querySelector('.site-header')?.offsetHeight || 120;
+  const heroImg = document.querySelector('.hero-banner img');
 
-  window.addEventListener('scroll', () => {
-    const y = window.scrollY;
-    mainNav?.classList.toggle('fixed', y >= headerHeight);
-    backToTop?.classList.toggle('visible', y > 300);
-  });
+  let ticking = false;
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
 
-  backToTop?.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+    window.requestAnimationFrame(() => {
+      const scrollY = window.scrollY || window.pageYOffset;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
 
-  /* 2. MENU MOBILE */
-  const openBtn = document.getElementById('openMobileNav');
-  const closeBtn = document.getElementById('closeMobileNav');
-  const drawer = document.getElementById('mobileMenu');
+      // Barre de progression GPU (scaleX)
+      if (docHeight > 0) {
+        const progress = Math.min(Math.max(scrollY / docHeight, 0), 1);
+        progressBar.style.transform = `scaleX(${progress})`;
+      }
 
-  const toggleDrawer = (state) => drawer?.classList.toggle('open', state);
-  openBtn?.addEventListener('click', () => toggleDrawer(true));
-  closeBtn?.addEventListener('click', () => toggleDrawer(false));
-  drawer?.addEventListener('click', (e) => {
-    if (e.target === drawer) toggleDrawer(false);
+      // Effet sticky glassmorphism sur la navbar
+      if (navWrapper) {
+        navWrapper.classList.toggle('is-sticky', scrollY > 90);
+      }
+
+      // Bouton Retour en haut
+      if (backToTop) {
+        const showTop = scrollY > 320;
+        backToTop.classList.toggle('visible', showTop);
+        backToTop.classList.toggle('show', showTop);
+      }
+
+      // Parallaxe douce sur le Hero (Desktop uniquement)
+      if (heroImg && !prefersReducedMotion && window.innerWidth >= 992 && scrollY < 800) {
+        heroImg.style.transform = `translate3d(0, ${scrollY * 0.16}px, 0) scale(1.06)`;
+      } else if (heroImg && window.innerWidth < 992) {
+        heroImg.style.transform = '';
+      }
+
+      ticking = false;
+    });
+  };
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  if (backToTop) {
+    backToTop.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  /* =========================================================================
+     2. MENU MOBILE (TIROIR + ACCORDÉON SOUS-MENU)
+     ========================================================================= */
+  const openMobileBtn = document.getElementById('openMobileNav');
+  const closeMobileBtn = document.getElementById('closeMobileNav');
+  const mobileMenu = document.getElementById('mobileMenu');
+
+  const closeDrawer = () => {
+    if (!mobileMenu) return;
+    mobileMenu.classList.remove('open', 'active');
+    document.body.style.overflow = '';
+  };
+
+  if (openMobileBtn && mobileMenu) {
+    openMobileBtn.addEventListener('click', () => {
+      mobileMenu.classList.add('open', 'active');
+      document.body.style.overflow = 'hidden';
+    });
+  }
+
+  if (closeMobileBtn) {
+    closeMobileBtn.addEventListener('click', closeDrawer);
+  }
+
+  if (mobileMenu) {
+    mobileMenu.addEventListener('click', (e) => {
+      if (e.target === mobileMenu) closeDrawer();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDrawer();
   });
 
   document.querySelectorAll('.submenu-toggle').forEach((btn) => {
-    btn.addEventListener('click', () => btn.closest('.has-submenu')?.classList.toggle('open'));
+    btn.addEventListener('click', () => {
+      const parent = btn.closest('.has-submenu');
+      if (parent) parent.classList.toggle('open');
+    });
   });
-  
-/* 3. CARROUSELS (AVIS & ACTUALITÉS) — SWIPE NATIF + AUTOPLAY */
+
+  /* =========================================================================
+     3. ANIMATIONS AU SCROLL AUTOMATIQUES (INTERSECTION OBSERVER)
+     ========================================================================= */
+  const initScrollReveal = () => {
+    if (prefersReducedMotion || !('IntersectionObserver' in window)) return;
+
+    const tagElements = (selector, variant = '', staggerMs = 0) => {
+      const nodes = document.querySelectorAll(selector);
+      nodes.forEach((el, idx) => {
+        if (el.classList.contains('reveal')) return;
+        el.classList.add('reveal');
+        if (variant) el.classList.add(variant);
+        if (staggerMs > 0) {
+          el.style.setProperty('--reveal-delay', `${(idx % 6) * staggerMs}ms`);
+        }
+      });
+    };
+
+    // Pages internes & accueil : ciblage automatique sans modifier le HTML
+    tagElements('.section-title', '', 0);
+    tagElements('.intro-partner', '', 80);
+    tagElements('.page-article > p', '', 60);
+    tagElements('.content-block:not(.content-block--reverse) .content-block-text', 'reveal--left', 0);
+    tagElements('.content-block:not(.content-block--reverse) .content-block-img', 'reveal--right', 120);
+    tagElements('.content-block--reverse .content-block-text', 'reveal--right', 120);
+    tagElements('.content-block--reverse .content-block-img', 'reveal--left', 0);
+
+    // Cartes services, galerie, contact et sections d'accueil
+    tagElements('.services-grid > *, .service-card', 'reveal--scale', 90);
+    tagElements('.gallery-grid > *', 'reveal--scale', 80);
+    tagElements('.contact-form-card', 'reveal--left', 0);
+    tagElements('.contact-info-card', 'reveal--right', 120);
+    tagElements('.carousel', '', 80);
+    tagElements('.site-footer .footer-col, .site-footer .footer-brand', '', 90);
+
+    // Blocs génériques sur la page d'accueil
+    tagElements('main section .container > div:not(.carousel):not(.services-grid):not(.gallery-grid)', '', 70);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      {
+        threshold: 0.12,
+        rootMargin: '0px 0px -40px 0px',
+      }
+    );
+
+    document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+  };
+
+  initScrollReveal();
+
+  /* =========================================================================
+     4. CARROUSELS (AVIS & ACTUALITÉS) — SWIPE NATIF HORIZONTAL + AUTOPLAY
+     ========================================================================= */
   const initCarousel = (id, delay = 4500) => {
     const container = document.getElementById(id);
     if (!container) return;
@@ -39,7 +173,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const dotsWrap = container.querySelector('.carousel-dots');
     if (slides.length <= 1 || !dotsWrap) return;
 
-   // Création du viewport (hauteur dynamique) + track (swipe horizontal pur)
+    // Évite une double initialisation
+    if (container.querySelector('.carousel-viewport')) return;
+
     const viewport = document.createElement('div');
     viewport.className = 'carousel-viewport';
 
@@ -55,12 +191,18 @@ document.addEventListener('DOMContentLoaded', () => {
     let timer = null;
     const dots = [];
 
+    const updateHeight = () => {
+      if (slides[current]) {
+        viewport.style.height = `${slides[current].offsetHeight}px`;
+      }
+    };
+
     const updateUI = (index) => {
       current = index;
       dots.forEach((d, i) => d.classList.toggle('active', i === current));
-      viewport.style.height = `${slides[current].offsetHeight}px`;
+      updateHeight();
     };
-    
+
     const goTo = (index) => {
       const target = (index + slides.length) % slides.length;
       track.scrollTo({ left: target * track.clientWidth, behavior: 'smooth' });
@@ -72,7 +214,10 @@ document.addEventListener('DOMContentLoaded', () => {
       timer = setInterval(() => goTo(current + 1), delay);
     };
 
-    // Création des dots
+    const stopAutoplay = () => {
+      clearInterval(timer);
+    };
+
     slides.forEach((_, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -86,19 +231,30 @@ document.addEventListener('DOMContentLoaded', () => {
       dots.push(btn);
     });
 
-    // Synchronise les dots et la hauteur quand on swipe au doigt
-    let scrollTimeout;
-    track.addEventListener('scroll', () => {
-      clearInterval(timer);
-      clearTimeout(scrollTimeout);
-      scrollTimeout = setTimeout(() => {
-        const index = Math.round(track.scrollLeft / track.clientWidth);
-        if (index >= 0 && index < slides.length) updateUI(index);
-        startAutoplay();
-      }, 100);
-    }, { passive: true });
+    // Pause au survol sur ordinateur
+    container.addEventListener('mouseenter', stopAutoplay);
+    container.addEventListener('mouseleave', startAutoplay);
 
-    window.addEventListener('resize', () => updateUI(current));
+    // Synchronisation au swipe tactile
+    let scrollTimeout;
+    track.addEventListener(
+      'scroll',
+      () => {
+        stopAutoplay();
+        clearTimeout(scrollTimeout);
+        scrollTimeout = setTimeout(() => {
+          const index = Math.round(track.scrollLeft / track.clientWidth);
+          if (index >= 0 && index < slides.length) updateUI(index);
+          startAutoplay();
+        }, 120);
+      },
+      { passive: true }
+    );
+
+    window.addEventListener('resize', updateHeight);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(updateHeight);
+    }
 
     updateUI(0);
     startAutoplay();
@@ -106,31 +262,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initCarousel('reviewsCarousel', 5000);
   initCarousel('newsCarousel', 4000);
-
-  /* 4. LIGHTBOX GALERIE & MODALE VIDÉO */
-  const lightboxModal = document.getElementById('lightboxModal');
-  const lightboxImg = document.getElementById('lightboxImg');
-  const videoModal = document.getElementById('videoModal');
-
-  document.querySelectorAll('[data-lightbox]').forEach((link) => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (!lightboxModal || !lightboxImg) return;
-      lightboxImg.src = link.getAttribute('href');
-      lightboxImg.alt = link.querySelector('img')?.alt || '';
-      lightboxModal.showModal();
-    });
-  });
-
-  document.getElementById('openVideoModal')?.addEventListener('click', () => {
-    videoModal?.showModal();
-  });
-
-  [lightboxModal, videoModal].forEach((modal) => {
-    if (!modal) return;
-    modal.querySelector('.modal-close')?.addEventListener('click', () => modal.close());
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.close();
-    });
-  });
 });
