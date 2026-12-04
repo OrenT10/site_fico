@@ -120,7 +120,7 @@ h1, h2, h3, h4, h5 {
 }
 
 .main-nav {
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.8);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -128,7 +128,7 @@ h1, h2, h3, h4, h5 {
 }
 
 .nav-wrapper.is-sticky .main-nav {
-  background: rgba(15, 23, 42, 0.97);
+  background: rgba(15, 23, 42, 0.8);
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
 }
 
@@ -429,9 +429,6 @@ h1, h2, h3, h4, h5 {
   transition: opacity 0.3s, transform 0.35s var(--ease-modern), background 0.3s;
 }
 
-.back-to-top:hover {
-  transform: translateY(-4px);
-}
 
 /* ---------- Footer modernisé ---------- */
 .site-footer {
