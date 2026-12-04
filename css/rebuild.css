@@ -113,23 +113,24 @@ h1, h2, h3, h4, h5 {
 
 /* ---------- Navbar Glassmorphism + soulignement animé ---------- */
 .nav-wrapper {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 950;
-  transition: box-shadow var(--transition);
 }
 
-.main-nav {
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  transition: background var(--transition), box-shadow var(--transition);
+.nav-wrapper.is-sticky {
+  position: fixed !important;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 1000;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+  animation: navSlideDown 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-wrapper.is-sticky .main-nav {
-  background: rgba(15, 23, 42, 0.8);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .nav-menu > li > a {
