@@ -7,47 +7,59 @@ document.addEventListener('DOMContentLoaded', () => {
   /* =========================================================================
      1. BARRE DE PROGRESSION DE LECTURE + NAVBAR STICKY + BACK TO TOP + PARALLAXE
      ========================================================================= */
-  const progressBar = document.createElement('div');
-  progressBar.className = 'scroll-progress';
-  progressBar.setAttribute('aria-hidden', 'true');
-  document.body.prepend(progressBar);
+  /* =========================================================================
+     1. SCROLL : STICKY NAV FIXE + ANTI-SURSAT + BACK TO TOP
+     ========================================================================= */
+  let progressBar = null;
+  if (isRebuild) {
+    progressBar = document.createElement('div');
+    progressBar.className = 'scroll-progress';
+    progressBar.setAttribute('aria-hidden', 'true');
+    document.body.prepend(progressBar);
+  }
 
   const navWrapper = document.getElementById('mainNav');
   const backToTop = document.getElementById('backToTop');
   const heroImg = document.querySelector('.hero-banner img');
 
   let ticking = false;
+
   const onScroll = () => {
     if (ticking) return;
     ticking = true;
 
     window.requestAnimationFrame(() => {
       const scrollY = window.scrollY || window.pageYOffset;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
 
-      // Barre de progression GPU (scaleX)
-      if (docHeight > 0) {
-        const progress = Math.min(Math.max(scrollY / docHeight, 0), 1);
-        progressBar.style.transform = `scaleX(${progress})`;
-      }
-
-      // Effet sticky glassmorphism sur la navbar
       if (navWrapper) {
-        navWrapper.classList.toggle('is-sticky', scrollY > 90);
+        const headerHeight = document.querySelector('.site-header')?.offsetHeight || 85;
+        const isSticky = scrollY > headerHeight;
+
+        navWrapper.classList.toggle('is-sticky', isSticky);
+
+        // Compense la sortie de flux pour éviter que le contenu en dessous ne saute de 50px
+        const parent = navWrapper.parentElement;
+        if (parent) {
+          parent.style.paddingTop = isSticky ? `${navWrapper.offsetHeight}px` : '';
+        }
       }
 
-      // Bouton Retour en haut
       if (backToTop) {
         const showTop = scrollY > 320;
         backToTop.classList.toggle('visible', showTop);
         backToTop.classList.toggle('show', showTop);
       }
 
-      // Parallaxe douce sur le Hero (Desktop uniquement)
-      if (heroImg && !prefersReducedMotion && window.innerWidth >= 992 && scrollY < 800) {
-        heroImg.style.transform = `translate3d(0, ${scrollY * 0.16}px, 0) scale(1.06)`;
-      } else if (heroImg && window.innerWidth < 992) {
-        heroImg.style.transform = '';
+      if (isRebuild) {
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        if (progressBar && docHeight > 0) {
+          progressBar.style.transform = `scaleX(${Math.min(Math.max(scrollY / docHeight, 0), 1)})`;
+        }
+        if (heroImg && !prefersReducedMotion && window.innerWidth >= 992 && scrollY < 800) {
+          heroImg.style.transform = `translate3d(0, ${scrollY * 0.16}px, 0) scale(1.06)`;
+        } else if (heroImg) {
+          heroImg.style.transform = '';
+        }
       }
 
       ticking = false;
@@ -56,13 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
-
-  if (backToTop) {
-    backToTop.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
-
+  
   /* =========================================================================
      2. MENU MOBILE (TIROIR + ACCORDÉON SOUS-MENU)
      ========================================================================= */
